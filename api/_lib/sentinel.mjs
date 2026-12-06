@@ -24,8 +24,8 @@ function hasCommunityImpersonation(text, profile) {
   if (!name) return false;
 
   const normalizedText = normalizePhrase(text);
-  const compactText = \` \${normalizedText} \`;
-  const nameMentioned = compactText.includes(\` \${name} \`);
+  const compactText = ` ${normalizedText} `;
+  const nameMentioned = compactText.includes(` ${name} `);
   if (!nameMentioned) return false;
 
   // A community name alone is not suspicious. Require both an authority claim
