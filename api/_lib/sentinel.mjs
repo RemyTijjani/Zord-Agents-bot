@@ -76,10 +76,13 @@ export function detectSentinelThreat(input, profile = null) {
     };
   }
 
-  if ((impersonation.test(text) || hasCommunityImpersonation(text, profile)) && outreach.test(text)) {
-    // Community-name impersonation is review-only unless an independent
-    // high-confidence phishing signal above is also present.
+  if (hasCommunityImpersonation(text, profile) && outreach.test(text)) {
+    // Community-name impersonation is review-only; do not auto-delete based
+    // only on a group-name/role claim.
     return { reason: "possible_admin_impersonation", severity: "medium" };
+  }
+  if (impersonation.test(text) && outreach.test(text)) {
+    return { reason: "possible_admin_impersonation", severity: urls.length ? "high" : "medium" };
   }
 
   return null;
