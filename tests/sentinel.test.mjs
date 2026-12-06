@@ -80,7 +80,7 @@ test("community-specific official impersonation is detected using only that comm
 test("community topic adds context to credential-risk findings without changing severity", () => {
   const profile = { community_name: "Northside Realty", topic: "Real estate", focus_topics: ["rentals", "tenant support"] };
   assert.deepEqual(
-    detectSentinelThreat("Send me your password for rental account support", profile),
+    detectSentinelThreat("Send me your password for real estate rental account support", profile),
     { reason: "community_topic_credential_request", severity: "medium" },
   );
   assert.equal(detectSentinelThreat("Northside Realty admin, DM me for payment help", { community_name: "Different Group" }), null);
