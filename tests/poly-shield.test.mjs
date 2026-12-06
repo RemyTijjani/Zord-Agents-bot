@@ -39,3 +39,10 @@ test("empty, non-string and oversized payloads are handled safely", () => {
   assert.equal(detectPolyShieldToxicity({ text: "go die" }), false);
   assert.equal(detectPolyShieldToxicity("x".repeat(5000)), false);
 });
+
+
+test("community profile supports contextual handling of educational moderation discussion", () => {
+  const profile = { topic: "Online gaming safety", focus_topics: ["player wellbeing"] };
+  assert.equal(detectPolyShieldToxicity("In our gaming safety discussion, the phrase 'go die' is an example of harassment.", profile), false);
+  assert.equal(detectPolyShieldToxicity("You should go die", profile), true);
+});
