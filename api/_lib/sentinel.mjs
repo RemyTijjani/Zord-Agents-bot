@@ -4,23 +4,43 @@ const suspiciousHosts = new Set([
 
 const scamLanguage = /\b(free crypto|claim your reward|double your money|wallet connect|verify your wallet|send .{0,40} to receive|guaranteed profit|airdrop claim|urgent wallet verification)\b/i;
 const credentialRequest = /\b(?:send|share|enter|submit|provide|reveal)\s+(?:me\s+)?(?:your\s+)?(?:seed phrase|recovery phrase|private key|password|otp|verification code)\b/i;
-const protectiveAdvice = /\b(?:never|don't|do not|should not|must not|avoid)\b.{0,35}\b(?:send|share|enter|submit|provide|reveal)\b/i;
-const impersonation = /\b(?:official support|customer care|telegram admin|group moderator|verified admin)\b/i;
-const outreach = /\b(?:dm me|contact me|message me|send funds|send crypto|seed phrase|verification code)\b/i;
+const protectiveAdvice = /\b(?:never|don't|do not|should not|must not|avoid)\b.{0,70}\b(?:send|share|enter|submit|provide|reveal)\b/i;
+const impersonation = /\b(?:official support|customer care|telegram admin|group moderator|verified admin|official team|support agent)\b/i;
+const outreach = /\b(?:dm me|contact me|message me|send funds|send crypto|seed phrase|verification code|private message)\b/i;
+const communityRoles = /\b(?:support|admin|administrator|moderator|mod|team|staff|helpdesk|customer care)\b/i;
 
 function extractUrls(text) {
   return text.match(/https?:\/\/[^\s<>()]+/gi) ?? [];
 }
 
+function normalizePhrase(value) {
+  return typeof value === "string"
+    ? value.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()
+    : "";
+}
+
 function hasCommunityImpersonation(text, profile) {
-  const name = typeof profile?.community_name === "string" ? profile.community_name.trim() : "";
+  const name = normalizePhrase(profile?.community_name);
   if (!name) return false;
-  const normalizedText = text.toLowerCase();
-  const normalizedName = name.toLowerCase();
-  return ["support", "admin", "moderator", "team"].some((role) =>
-    normalizedText.includes(`${normalizedName} ${role}`) ||
-    normalizedText.includes(`${normalizedName} official ${role}`),
-  );
+
+  const normalizedText = normalizePhrase(text);
+  const compactText = \` \${normalizedText} \`;
+  const nameMentioned = compactText.includes(\` \${name} \`);
+  if (!nameMentioned) return false;
+
+  // A community name alone is not suspicious. Require both an authority claim
+  // and a request to move the conversation or transfer sensitive information.
+  return communityRoles.test(text) && outreach.test(text);
+}
+
+function hasTopicTargetedCredentialScam(text, profile) {
+  const topics = Array.isArray(profile?.focus_topics) ? profile.focus_topics : [];
+  const topic = normalizePhrase(profile?.topic);
+  const vocabulary = [...topics, topic].map(normalizePhrase).filter((item) => item.length >= 4);
+  if (!vocabulary.length) return false;
+  const normalizedText = normalizePhrase(text);
+  const topicMentioned = vocabulary.some((item) => normalizedText.includes(item));
+  return topicMentioned && credentialRequest.test(text) && !protectiveAdvice.test(text);
 }
 
 export function detectSentinelThreat(input, profile = null) {
@@ -48,11 +68,18 @@ export function detectSentinelThreat(input, profile = null) {
   }
 
   if (requestsCredentials) {
-    return { reason: "credential_request_without_link", severity: "medium" };
+    return {
+      reason: hasTopicTargetedCredentialScam(text, profile)
+        ? "community_topic_credential_request"
+        : "credential_request_without_link",
+      severity: "medium",
+    };
   }
 
   if ((impersonation.test(text) || hasCommunityImpersonation(text, profile)) && outreach.test(text)) {
-    return { reason: "possible_admin_impersonation", severity: urls.length ? "high" : "medium" };
+    // Community-name impersonation is review-only unless an independent
+    // high-confidence phishing signal above is also present.
+    return { reason: "possible_admin_impersonation", severity: "medium" };
   }
 
   return null;
