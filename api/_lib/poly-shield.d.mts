@@ -1,1 +1,1 @@
-export function detectPolyShieldToxicity(input: unknown): boolean;
+export function detectPolyShieldToxicity(input: unknown, profile?: unknown): boolean;
